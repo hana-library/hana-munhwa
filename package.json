@@ -7,5 +7,8 @@
   },
   "dependencies": {
     "linkedom": "^0.18.15"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.1"
   }
 }

@@ -1,0 +1,50 @@
+name: 경기도서관 프로그램 목록 수집
+
+on:
+  schedule:
+    # 평일 새벽 4시 43분(한국 시간) = 전날 UTC 19:43 (일~목)
+    - cron: '43 19 * * 0-4'
+  workflow_dispatch: # Actions 탭에서 "Run workflow" 버튼으로 바로 실행
+
+permissions:
+  contents: write
+
+concurrency:
+  group: repo-write
+  cancel-in-progress: false
+
+jobs:
+  ggl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TZ: Asia/Seoul
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - name: 크롬(Playwright) 설치
+        run: npx playwright install --with-deps chromium
+
+      - name: 경기도서관 프로그램 목록 읽기
+        run: node scripts/scrape-ggl.mjs
+
+      - name: 바뀐 내용이 있으면 저장소에 올리기
+        run: |
+          [ -f data/ggl-programs.json ] || { echo "파일 없음"; exit 0; }
+          git add data/ggl-programs.json
+          if git diff --cached --quiet; then
+            echo "변경 없음"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "경기도서관 프로그램 목록 갱신 $(date +'%Y-%m-%d %H:%M')"
+          git pull --rebase
+          git push
