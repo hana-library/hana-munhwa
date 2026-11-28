@@ -89,6 +89,25 @@ async function readPage(page) {
   }));
 }
 
+// 실패했을 때 원인을 보려고 화면 구조 일부를 기록하고, 전체 HTML은 debug 파일로 남깁니다(저장소에는 올리지 않음).
+async function dumpDebug(page, why) {
+  try {
+    const info = await page.evaluate(() => {
+      const q = (sel) => document.querySelectorAll(sel).length;
+      const w = document.querySelector('.detail-wrap');
+      return {
+        url: location.href,
+        counts: { detailWrap: q('.detail-wrap'), infoWrap: q('.info-wrap'), programDetailLinks: q('a[href*="program-detail"]'), dl: q('dl'), buttonBtn: q('button.btn') },
+        firstWrap: w ? w.outerHTML.replace(/\s+/g, ' ').slice(0, 2500) : '',
+        text: (document.body ? document.body.innerText : '').replace(/\s+/g, ' ').slice(0, 800)
+      };
+    });
+    console.error(why);
+    console.error(JSON.stringify(info, null, 1));
+    await writeFile(new URL('../ggl-debug.html', import.meta.url), await page.content(), 'utf8');
+  } catch (e) { console.error('진단 기록 실패:', e.message); }
+}
+
 const pick = (fields, word) => {
   const k = Object.keys(fields).find((x) => x.includes(word));
   return k ? fields[k] : '';
@@ -107,10 +126,10 @@ async function main() {
     const res = await page.goto(ORIGIN + LIST_PATH, { waitUntil: 'domcontentloaded', timeout: 90000 });
     console.log(`목록 페이지 응답 ${res ? res.status() : '없음'} · 제목 「${await page.title()}」`);
     try {
-      await page.waitForSelector('.detail-wrap', { timeout: 60000 });
+      // 목록 틀(.detail-wrap)이 먼저 그려지고 내용은 나중에 채워지므로, 상세 링크가 나타날 때까지 기다립니다.
+      await page.waitForSelector('.detail-wrap a[href*="program-detail"]', { timeout: 60000 });
     } catch (e) {
-      const body = (await page.evaluate(() => document.body ? document.body.innerText : '')).replace(/\s+/g, ' ').slice(0, 300);
-      console.error(`목록(.detail-wrap)이 나타나지 않았습니다. 화면 글자 앞부분: ${body}`);
+      await dumpDebug(page, '상세 링크(a[href*="program-detail"])가 나타나지 않았습니다.');
       throw e;
     }
 

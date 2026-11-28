@@ -35,6 +35,15 @@ jobs:
       - name: 경기도서관 프로그램 목록 읽기
         run: node scripts/scrape-ggl.mjs
 
+      - name: 실패했을 때 화면 HTML 남기기(진단용, 7일 보관)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ggl-debug
+          path: ggl-debug.html
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: 바뀐 내용이 있으면 저장소에 올리기
         run: |
           [ -f data/ggl-programs.json ] || { echo "파일 없음"; exit 0; }
