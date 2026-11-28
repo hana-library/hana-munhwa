@@ -23,6 +23,7 @@ async function robotsAllows() {
   let txt;
   try {
     const res = await fetch(ORIGIN + '/robots.txt', { signal: AbortSignal.timeout(20000) });
+    console.log(`robots.txt 응답 ${res.status}`);
     if (res.status === 404) return true;
     if (!res.ok) { console.log(`robots.txt 응답 ${res.status} — 확인할 수 없어 수집하지 않습니다.`); return false; }
     txt = await res.text();
@@ -103,8 +104,15 @@ async function main() {
   let pastStreak = 0;
 
   try {
-    await page.goto(ORIGIN + LIST_PATH, { waitUntil: 'networkidle', timeout: 60000 });
-    await page.waitForSelector('.detail-wrap', { timeout: 30000 });
+    const res = await page.goto(ORIGIN + LIST_PATH, { waitUntil: 'domcontentloaded', timeout: 90000 });
+    console.log(`목록 페이지 응답 ${res ? res.status() : '없음'} · 제목 「${await page.title()}」`);
+    try {
+      await page.waitForSelector('.detail-wrap', { timeout: 60000 });
+    } catch (e) {
+      const body = (await page.evaluate(() => document.body ? document.body.innerText : '')).replace(/\s+/g, ' ').slice(0, 300);
+      console.error(`목록(.detail-wrap)이 나타나지 않았습니다. 화면 글자 앞부분: ${body}`);
+      throw e;
+    }
 
     for (let n = 1; n <= MAX_PAGES; n++) {
       const rows = await readPage(page);
